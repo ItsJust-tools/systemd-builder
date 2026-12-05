@@ -67,6 +67,14 @@ describe('exporters', () => {
     canvasToBlobSpy = vi
       .spyOn(HTMLCanvasElement.prototype, 'toBlob')
       .mockImplementation((cb) => cb(new Blob(['fake'], { type: 'image/png' })));
+    // URL.createObjectURL is not implemented consistently across jsdom
+    // versions (e.g. it was removed in jsdom 31), so stub it to keep the
+    // image-export tests independent of the DOM implementation.
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-object-url'),
+      revokeObjectURL: vi.fn(),
+    });
   });
 
   afterEach(() => {
@@ -74,6 +82,7 @@ describe('exporters', () => {
     getContextSpy?.mockRestore();
     canvasToBlobSpy?.mockRestore();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   describe('formatExportError', () => {
