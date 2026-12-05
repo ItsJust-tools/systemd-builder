@@ -11,7 +11,10 @@ import {
   TYPE_OPTIONS,
   RESTART_OPTIONS,
   UNIT_PRESETS,
+  SECURITY_PRESETS,
+  applySecurityDirectives,
 } from '../types';
+import { validateUnit, type ValidationIssue } from '../validation';
 
 interface ToolCanvasProps {
   state: SystemdUnit;
@@ -345,6 +348,8 @@ export function ToolCanvas({ state, onChange }: ToolCanvasProps) {
   }, [state]);
 
   const generated = generateUnitFile(state);
+  const issues: ValidationIssue[] = useMemo(() => validateUnit(state), [state]);
+  const hasErrors = issues.some((i) => i.severity === 'error');
 
   return (
     <div className="systemd-canvas" role="application" aria-label="systemd Unit Builder canvas">
@@ -438,6 +443,35 @@ export function ToolCanvas({ state, onChange }: ToolCanvasProps) {
         </div>
       )}
 
+      {/* Security & Sandboxing Presets */}
+      {!hasAnyFields && (
+        <details className="presets-section security-presets">
+          <summary className="presets-label">🛡️ Security &amp; Sandboxing Presets</summary>
+          <div className="presets-list">
+            {SECURITY_PRESETS.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                className="btn btn-preset"
+                onClick={() =>
+                  onChange({
+                    ...state,
+                    sections: applySecurityDirectives(state.sections, preset.directives),
+                  })
+                }
+                aria-label={`Apply ${preset.name} security directives`}
+                title={preset.description}
+              >
+                <span className="preset-icon" aria-hidden="true">
+                  {preset.icon}
+                </span>
+                <span className="preset-name">{preset.name}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+
       {/* Section Editors */}
       <div className="sections-list">
         {state.sections.map((section, i) => (
@@ -482,6 +516,30 @@ export function ToolCanvas({ state, onChange }: ToolCanvasProps) {
           Automount, Path, Target, Swap)
         </span>
       </div>
+
+      {/* Validation Panel */}
+      {issues.length > 0 && (
+        <div
+          className={`validation-panel ${hasErrors ? 'validation-panel-errors' : 'validation-panel-warnings'}`}
+          aria-live="polite"
+        >
+          <p className="validation-title" role="status">
+            {hasErrors ? '⚠ Validation problems' : 'ℹ Validation hints'}
+          </p>
+          <ul className="validation-list">
+            {issues.map((issue, i) => (
+              <li
+                key={i}
+                className={`validation-item validation-${issue.severity}`}
+                data-section={issue.section || undefined}
+                data-directive={issue.directive || undefined}
+              >
+                {issue.severity === 'error' ? '❌' : '⚠️'} {issue.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Preview Section */}
       <div className="preview-section">
